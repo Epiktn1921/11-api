@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>КТ №11</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 4px;
+            background-color: #007bff;
+            color: white;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .input-group {
+            margin: 10px 0;
+        }
+        input {
+            padding: 8px;
+            margin: 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #e9ecef;
+            border-radius: 4px;
+        }
+        canvas {
+            border: 1px solid #ddd;
+            background-color: white;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="section">
+        <h2>1. История браузера</h2>
+        <button id="backBtn" disabled>Назад</button>
+        <button id="forwardBtn" disabled>Вперед</button>
+        <div class="input-group">
+            <input type="text" id="urlInput" placeholder="Введите URL">
+            <button id="goBtn">Перейти</button>
+        </div>
+        <iframe id="browserFrame" src="about:blank" width="100%" height="400px"></iframe>
+    </div>
+
+    <div class="section">
+        <h2>2. Графика и Анимация</h2>
+        <canvas id="canvas" width="800" height="400"></canvas>
+        <div>
+            <button id="startAnimation">Старт</button>
+            <button id="stopAnimation">Стоп</button>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>3. Web Workers</h2>
+        <div class="input-group">
+            <input type="number" id="workerInput" placeholder="Введите число для вычисления" min="1">
+            <button id="calculateBtn">Вычислить</button>
+        </div>
+        <div id="workerResult" class="result"></div>
+        <div id="workerStatus" class="status"></div>
+    </div>
+
+    <script>
+        // 1. История браузера
+        const backBtn = document.getElementById('backBtn');
+        const forwardBtn = document.getElementById('forwardBtn');
+        const goBtn = document.getElementById('goBtn');
+        const urlInput = document.getElementById('urlInput');
+        const browserFrame = document.getElementById('browserFrame');
+
+        let historyStack = [];
+        let currentHistoryIndex = -1;
+
+        function updateNavigationButtons() {
+            backBtn.disabled = currentHistoryIndex <= 0;
+            forwardBtn.disabled = currentHistoryIndex >= historyStack.length - 1;
+        }
+
+        function navigateTo(url) {
+            if (!url.startsWith('http')) {
+                url = 'https://' + url;
+            }
+            
+            historyStack = historyStack.slice(0, currentHistoryIndex + 1);
+            historyStack.push(url);
+            currentHistoryIndex = historyStack.length - 1;
+            
+            browserFrame.src = url;
+            updateNavigationButtons();
+        }
+
+        backBtn.addEventListener('click', () => {
+            if (currentHistoryIndex > 0) {
+                currentHistoryIndex--;
+                browserFrame.src = historyStack[currentHistoryIndex];
+                updateNavigationButtons();
+            }
+        });
+
+        forwardBtn.addEventListener('click', () => {
+            if (currentHistoryIndex < historyStack.length - 1) {
+                currentHistoryIndex++;
+                browserFrame.src = historyStack[currentHistoryIndex];
+                updateNavigationButtons();
+            }
+        });
+
+        goBtn.addEventListener('click', () => {
+            if (urlInput.value.trim()) {
+                navigateTo(urlInput.value.trim());
+            }
+        });
+
+        urlInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                goBtn.click();
+            }
+        });
+
+        // 2. Графика и Анимация
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const startAnimationBtn = document.getElementById('startAnimation');
+        const stopAnimationBtn = document.getElementById('stopAnimation');
+
+        let animationId = null;
+        let balls = [];
+
+        class Ball {
+            constructor() {
+                this.radius = Math.random() * 20 + 10;
+                this.x = Math.random() * (canvas.width - this.radius * 2) + this.radius;
+                this.y = Math.random() * (canvas.height - this.radius * 2) + this.radius;
+                this.dx = (Math.random() - 0.5) * 8;
+                this.dy = (Math.random() - 0.5) * 8;
+                this.color = `hsl(${Math.random() * 360}, 70%, 60%)`;
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.closePath();
+            }
+
+            update() {
+                if (this.x + this.radius > canvas.width || this.x - this.radius < 0) {
+                    this.dx = -this.dx;
+                }
+                if (this.y + this.radius > canvas.height || this.y - this.radius < 0) {
+                    this.dy = -this.dy;
+                }
+
+                this.x += this.dx;
+                this.y += this.dy;
+            }
+        }
+
+        function initBalls() {
+            balls = [];
+            for (let i = 0; i < 10; i++) {
+                balls.push(new Ball());
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            balls.forEach(ball => {
+                ball.update();
+                ball.draw();
+            });
+            
+            animationId = requestAnimationFrame(animate);
+        }
+
+        startAnimationBtn.addEventListener('click', () => {
+            if (!animationId) {
+                initBalls();
+                animate();
+            }
+        });
+
+        stopAnimationBtn.addEventListener('click', () => {
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+        });
+
+        // 3. Web Workers
+        const workerInput = document.getElementById('workerInput');
+        const calculateBtn = document.getElementById('calculateBtn');
+        const workerResult = document.getElementById('workerResult');
+        const workerStatus = document.getElementById('workerStatus');
+
+        let worker;
+
+        function createWorker() {
+            if (window.Worker) {
+                const workerCode = `
+                    self.addEventListener('message', function(e) {
+                        const number = e.data;
+                        let result = 0;
+                        
+                        for (let i = 0; i < number; i++) {
+                            for (let j = 0; j < number; j++) {
+                                result += Math.sqrt(i * j);
+                            }
+                        }
+                        
+                        postMessage(result);
+                    });
+                `;
+                
+                const blob = new Blob([workerCode], { type: 'application/javascript' });
+                return new Worker(URL.createObjectURL(blob));
+            }
+            return null;
+        }
+
+        calculateBtn.addEventListener('click', () => {
+            const inputValue = parseInt(workerInput.value);
+            
+            if (!inputValue || inputValue < 1) {
+                showStatus('Пожалуйста, введите корректное число', 'error');
+                return;
+            }
+
+            if (!worker) {
+                worker = createWorker();
+                if (!worker) {
+                    showStatus('Web Workers не поддерживаются в этом браузере', 'error');
+                    return;
+                }
+            }
+
+            showStatus('Вычисления выполняются...', 'success');
+            calculateBtn.disabled = true;
+
+            worker.onmessage = function(e) {
+                workerResult.textContent = `Результат: ${e.data}`;
+                showStatus('Вычисления завершены успешно', 'success');
+                calculateBtn.disabled = false;
+            };
+
+            worker.onerror = function(error) {
+                showStatus(`Ошибка в воркере: ${error.message}`, 'error');
+                calculateBtn.disabled = false;
+            };
+
+            worker.postMessage(inputValue);
+        });
+
+        function showStatus(message, type) {
+            workerStatus.textContent = message;
+            workerStatus.className = `status ${type}`;
+        }
+
+        window.addEventListener('beforeunload', () => {
+            if (worker) {
+                worker.terminate();
+            }
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+            }
+        });
+    </script>
+</body>
+</html>
